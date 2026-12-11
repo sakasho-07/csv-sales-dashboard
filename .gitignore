@@ -30,6 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# generated test CSV (scripts/generate-csv.ts で作り直せる)
+/test-data/
+
 # env files (can opt-in for committing if needed)
 .env*
 
