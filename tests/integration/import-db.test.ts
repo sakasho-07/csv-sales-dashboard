@@ -355,6 +355,7 @@ describe("アクセス権限", () => {
     ["get_import_status", { p_import_id: "00000000-0000-0000-0000-000000000000", p_token_hash: "x" }],
     ["cleanup_imports", {}],
     ["mark_file_deleted", { p_import_ids: [] }],
+    ["get_db_stats", {}], // 工程7（0005）で追加した容量確認用の関数（T-12）
   ];
 
   it.each(CALLS)("公開用の鍵（anon）では %s を呼べない", async (fn, args) => {

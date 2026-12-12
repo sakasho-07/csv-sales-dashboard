@@ -6,7 +6,7 @@ import { IMPORT_BUCKET } from "@/lib/import/config";
 import { runCleanup } from "@/lib/import/cleanup";
 import { createServerClient } from "@/lib/supabase/server";
 import { assertOnlyTestData, cleanupSeed, SEED_MARK } from "../helpers/seed";
-import { callDashboard, callImport, callUploadUrl, issue, uploadToSignedUrl } from "../helpers/import-flow";
+import { callDashboard, callImport, callUploadUrl, cleanupAfterImports, issue, uploadToSignedUrl } from "../helpers/import-flow";
 
 let admin: SupabaseClient;
 let publicClient: SupabaseClient;
@@ -65,7 +65,9 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-  if (admin) await cleanupSeed(admin);
+  // 実行中の転送・取り込みが終わってから削除する。待つ上限 90秒＝詰まった通信の上限 60秒＋余裕。
+  // hook の上限 120秒より短くし、確認・削除の時間を残す
+  if (admin) await cleanupAfterImports(admin, 90_000);
 });
 
 describe("登録成功", () => {

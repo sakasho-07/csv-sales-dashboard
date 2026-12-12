@@ -35,7 +35,9 @@ export default defineConfig({
           name: "integration",
           include: ["tests/integration/**/*.test.ts"],
           env: dbEnv(),
-          testTimeout: 60_000,
+          // 1回の通信の上限（60秒。tests/setup/fetch-timeout.ts）より長くし、通信の詰まりを先にわかりやすいエラーで知らせる
+          setupFiles: ["tests/setup/fetch-timeout.ts"],
+          testTimeout: 90_000,
           hookTimeout: 120_000,
           // 同じ DB を使うので、ファイルを同時に実行しない（データが混ざるのを防ぐ）
           fileParallelism: false,
@@ -48,6 +50,7 @@ export default defineConfig({
           name: "perf",
           include: ["tests/perf/**/*.perf.test.ts"],
           env: dbEnv(),
+          setupFiles: ["tests/setup/fetch-timeout.ts"],
           testTimeout: 600_000,
           hookTimeout: 600_000,
           fileParallelism: false,
