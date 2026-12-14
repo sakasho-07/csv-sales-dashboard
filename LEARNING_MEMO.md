@@ -75,3 +75,48 @@ FilterPanelで条件変更 → setFilter → filterが変わる → useEffectが
 - `perf`（測定用処理）の詳細
 - 各子コンポーネントの内部の処理
 - `app/api/dashboard/route.ts` の中の処理と、その先の集計RPC
+
+---
+
+## 8. 認証機能（ログイン・ログアウト）の追加（2026-12-14、feature/auth ブランチ）
+
+> この節は**追加されたコードの記録と、今後の学習対象**です。まだ読み解いていないため、理解済みとはしません。
+
+### 8.1 追加・変更したファイル
+| ファイル | 種類 | 役割（概要） |
+|---|---|---|
+| `proxy.ts` | 新規 | 画面を表示する前に動く。ログイン状態（cookie）の更新と、未ログインなら `/login` へ移す簡易チェック |
+| `lib/supabase/auth-cookie.ts` | 新規 | ログイン状態を保存する cookie の設定（HttpOnly など） |
+| `lib/supabase/auth.ts` | 新規 | cookie を使う認証用クライアントの作成（`createAuthClient`）と、ログイン中のユーザーの取得（`getCurrentUser`） |
+| `lib/auth/api-guard.ts` | 新規 | API 用の確認（`checkApiAuth`）。未ログインなら401を返す |
+| `lib/auth/login-input.ts` | 新規 | ログインフォームの入力チェック（`parseLoginInput`） |
+| `app/login/page.tsx` | 新規 | ログイン画面（`/login`） |
+| `app/login/LoginForm.tsx` | 新規 | ログインフォーム（Client Component。`useActionState`） |
+| `app/login/actions.ts` | 新規 | ログイン・ログアウトの Server Action（`login`・`logout`） |
+| `app/page.tsx` | 変更 | `Dashboard` 関数でログインを確認。ヘッダーにログアウトボタン |
+| `app/api/*/route.ts`（3つ） | 変更 | 先頭で `checkApiAuth` を呼ぶ |
+| `tests/auth/*`・`tests/integration/auth.test.ts`・`tests/setup/auth-logged-in.ts` | 新規 | 認証のテストと、ほかのテスト用の「ログイン中」の偽物 |
+
+### 8.2 処理の流れ（今後コードで確かめる）
+**画面を開く**
+ブラウザ → `proxy.ts`（未ログインなら `/login` へ）→ `app/page.tsx` の `Dashboard` 関数（`getCurrentUser` で再確認）→ `DashboardClient`
+
+**ログイン**
+`LoginForm`（送信）→ `actions.ts` の `login` → `parseLoginInput` → `signInWithPassword` → 成功：cookie に保存して `/` へ／失敗：エラーメッセージを返して表示
+
+**API を呼ぶ**
+`DashboardClient` の `fetch` → `route.ts` の先頭の `checkApiAuth` → `getCurrentUser` → 未ログイン：401（画面の既存のエラー表示に出る）／ログイン中：今までどおりの処理
+
+**ログアウト**
+ヘッダーのボタン（form）→ `actions.ts` の `logout` → `signOut` → `/login` へ
+
+### 8.3 今後の学習対象
+- `proxy.ts` と `matcher`（どの URL で動くか）、`NextResponse.next`・`redirect`
+- cookie によるログイン状態の保持と、`@supabase/ssr` の `getAll`・`setAll`
+- cookie の属性（HttpOnly・SameSite・Secure）と、HttpOnly にした理由
+- Server Action（`"use server"`）と `useActionState`
+- `redirect()` が例外を投げて画面を移す仕組み（`try` の外で呼ぶ理由）、`unstable_rethrow`
+- `getUser()` で認証サーバーに確かめる理由（cookie をそのまま信用しない）
+- 確認を `proxy.ts`・`page.tsx`・`route.ts` の3か所で行う理由（proxy は簡易チェック）
+- 401（未ログイン）と403（閲覧専用モード）の違い、確認の順序
+- テストでの `vi.mock` と setupFiles（`tests/setup/auth-logged-in.ts`）
