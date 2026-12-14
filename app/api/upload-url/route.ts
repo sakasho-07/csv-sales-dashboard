@@ -3,9 +3,14 @@
 import { getImportConfig } from "@/lib/import/config";
 import { errorToResponse, ImportApiError } from "@/lib/import/errors";
 import { issueUpload, parseIssueInput } from "@/lib/import/issue";
+import { checkApiAuth } from "@/lib/auth/api-guard";
 import { createServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
+  // 未ログインなら401（閲覧専用モードの確認〔403〕より先に行う）
+  const denied = await checkApiAuth("POST /api/upload-url");
+  if (denied) return denied;
+
   try {
     const config = getImportConfig();
     if (!config.enabled) {

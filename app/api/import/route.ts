@@ -4,12 +4,17 @@
 import { getImportConfig } from "@/lib/import/config";
 import { errorToResponse, ImportApiError } from "@/lib/import/errors";
 import { parseImportInput, processImport } from "@/lib/import/process";
+import { checkApiAuth } from "@/lib/auth/api-guard";
 import { createServerClient } from "@/lib/supabase/server";
 
 // 1回の取り込みの最大実行時間（秒）。Vercel Hobby の上限300秒に合わせる
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
+  // 未ログインなら401（閲覧専用モードの確認〔403〕より先に行う）
+  const denied = await checkApiAuth("POST /api/import");
+  if (denied) return denied;
+
   try {
     const config = getImportConfig();
     if (!config.enabled) {

@@ -4,8 +4,11 @@
 // - 画面の表示は補助。登録 API（upload-url・import）は、サーバー側で必ず確かめて403を返す
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { DashboardClient } from "@/components/DashboardClient";
 import { getImportConfig } from "@/lib/import/config";
+import { getCurrentUser } from "@/lib/supabase/auth";
+import { logout } from "./login/actions";
 
 /** 登録できないときの理由（登録できるなら null）。設定値が不正なときも、安全側に倒して登録できない扱いにする */
 function registrationNotice(): string | null {
@@ -19,14 +22,23 @@ function registrationNotice(): string | null {
 
 async function Dashboard() {
   await connection();
+  // ログインの確認（本当の確認はここで行う。proxy.ts の確認は簡易チェック）。未ログインなら /login へ
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
   return <DashboardClient registrationNotice={registrationNotice()} />;
 }
 
 export default function Home() {
   return (
     <div className="min-h-full bg-slate-100 text-slate-900">
-      <header className="bg-slate-800 px-[5%] py-5 text-white">
+      <header className="flex items-center justify-between bg-slate-800 px-[5%] py-5 text-white">
         <b className="text-xl">SALES / INSIGHT</b>
+        {/* ログアウト：フォーム送信で Server Action（logout）を呼ぶ */}
+        <form action={logout}>
+          <button type="submit" className="rounded border border-white/40 px-3 py-1 text-sm">
+            ログアウト
+          </button>
+        </form>
       </header>
       <main className="mx-auto max-w-6xl p-4 sm:p-6">
         <h1 className="text-2xl font-bold">売上ダッシュボード</h1>
