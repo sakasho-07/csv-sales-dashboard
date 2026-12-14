@@ -215,7 +215,7 @@ tests/                      単体（csv・client・dashboard・format・import�
 - **掃除**：期限切れの登録と一時ファイルは、登録の受付時に自動で掃除します。閲覧専用モードでは `node --env-file=.env.local scripts/cleanup.ts` で手動で掃除します。
 
 ## 公開時の安全設定とデプロイ手順
-> 公開デモ（https://csv-sales-dashboard-phi.vercel.app）は、下記の方針で Vercel に公開済みです（閲覧専用。ログイン機能〔v0.4〕は main への統合後に反映）。公開時に CSV の登録を許可するかの最終判断は**保留中**です。
+> 公開デモ（https://csv-sales-dashboard-phi.vercel.app）は、下記の方針で Vercel に公開済みです（閲覧専用。ログイン機能〔v0.4〕は 2026-12-14 に反映し、公開環境で確認済み）。公開時に CSV の登録を許可するかの最終判断は**保留中**です。
 
 ### 公開時の方針
 | 項目 | 方針 |
