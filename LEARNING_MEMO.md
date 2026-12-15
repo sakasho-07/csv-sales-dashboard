@@ -3,8 +3,9 @@
 ## 1. 学習進捗
 | 工程 | 内容 | 進捗 |
 |---|---|---|
-| 工程① | アプリ全体の構造理解 | 100% |
-| 全体 | 全10工程 | 10%（工程数ベース：1/10工程完了） |
+| 工程① | アプリ全体の構造理解 | 100%（認証追加後に再復習完了。9章） |
+| 工程② | 初回画面表示 | 100%（主要処理の確認完了。10章） |
+| 全体 | 全10工程 | 20%（工程数ベース：2/10工程完了） |
 
 ## 2. コードの調査方法
 1. URLから対応する `page.tsx` を特定する（例：`/` → `app/page.tsx`）
@@ -75,6 +76,8 @@ FilterPanelで条件変更 → setFilter → filterが変わる → useEffectが
 - `perf`（測定用処理）の詳細
 - 各子コンポーネントの内部の処理
 - `app/api/dashboard/route.ts` の中の処理と、その先の集計RPC
+  （2026-12-15追記：route.ts の15〜27行目の流れは工程②で確認済み。エラー時の28〜32行目、
+  `parseDashboardQuery`・`fetchDashboard` の中身、集計RPC は引き続き未確認。10.4参照）
 
 ---
 
@@ -120,3 +123,75 @@ FilterPanelで条件変更 → setFilter → filterが変わる → useEffectが
 - 確認を `proxy.ts`・`page.tsx`・`route.ts` の3か所で行う理由（proxy は簡易チェック）
 - 401（未ログイン）と403（閲覧専用モード）の違い、確認の順序
 - テストでの `vi.mock` と setupFiles（`tests/setup/auth-logged-in.ts`）
+
+---
+
+## 9. 工程① アプリ全体の構造理解（再復習、2026-12-15）
+
+認証機能の追加後のコードで、工程①を復習した。選択問題は**全問正解**。
+
+### 9.1 復習した内容
+- URLから対応するファイルを特定する（`/` → `app/page.tsx`、`/api/dashboard` → `app/api/dashboard/route.ts`）
+- `app/layout.tsx` の `children`（20・26行目）に、各ページが差し込まれる
+- 認証追加後の `app/page.tsx` の構成
+  - `Home`（31〜58行目）：ヘッダー（ログアウトボタン）・見出し・`Suspense` の外枠
+  - `Dashboard`（23〜29行目）：ログインを確認してから `DashboardClient` を呼ぶ
+- `return` と `import` から、コンポーネントの定義元をたどる
+  （例：page.tsx 28行目の `<DashboardClient>` → 8行目の `import` → `components/DashboardClient.tsx`）
+- `DashboardClient.tsx` の役割：画面の状態を持ち、APIを呼び、子コンポーネントに結果を渡す
+- `useState`（状態を持つ）→ `useEffect`（描画後に実行）→ `fetch`（APIを呼ぶ）の関係
+
+### 9.2 行番号の変化（認証追加の前後）
+3章・5章の行番号は認証追加**前**のもの。記録として残し、現在の行番号を下に示す。
+
+| 内容 | 3章・5章の記録 | 現在 |
+|---|---|---|
+| `Dashboard` 関数 | page.tsx 20〜23行目 | page.tsx 23〜29行目 |
+| `DashboardClient` の呼び出し | page.tsx 22行目 | page.tsx 28行目 |
+| `Suspense` | page.tsx 34〜42行目 | page.tsx 46〜54行目 |
+
+※ `DashboardClient.tsx` と `layout.tsx` の行番号は変わっていない。
+
+---
+
+## 10. 工程② 初回画面表示（2026-12-15）
+
+ブラウザで `/` を開いてから、KPI・グラフが表示されるまでの主要処理を確認した。
+
+### 10.1 処理の流れ（実際のコードと行番号）
+| 順 | ファイル | 行 | 内容 |
+|---|---|---|---|
+| 1 | `proxy.ts` | 34 | `supabase.auth.getUser()` で認証サーバーにログイン状態を確かめる |
+| 2 | `proxy.ts` | 36〜39 | 未ログイン（かつ `/login` 以外）なら `/login` へリダイレクト。ログイン中なら `response` を返して先へ進める |
+| 3 | `app/page.tsx` | 23〜29 | `Dashboard` 関数。26行目の `getCurrentUser()` でログインを再確認し、未ログインなら27行目で `/login` へ。ログイン中なら28行目で `DashboardClient` を呼ぶ |
+| 4 | `DashboardClient.tsx` | 31〜35 | 初期状態。`filter`＝未指定（`EMPTY_FILTER`）、`chartMode`＝`"bar"`、`dash`＝`{ status: "loading", data: null }`、`reloadKey`＝0、`latest`（古い応答を捨てる仕組み） |
+| 5 | `DashboardClient.tsx` | 67〜74 | `useEffect`。初回描画の後に実行され、73行目の `load(filter)` で集計を取りに行く |
+| 6 | `DashboardClient.tsx` | 52 | `` fetch(`/api/dashboard?${params}`) `` でGETリクエストを送る（初回は条件が未指定なので `params` は空） |
+| 7 | `app/api/dashboard/route.ts` | 15〜27 | `GET` 関数。17〜18行目：認証（未ログインなら401）→ 20〜23行目：条件の検証（不正なら400）→ 26行目：`fetchDashboard` で集計結果を取得 → 27行目：`Response.json(data)` でJSONを返す |
+| 8 | `DashboardClient.tsx` | 53〜59 | 53行目：`res.json()` で応答の本文を読む → 54行目：失敗ならエラーにする → 57行目：古い応答なら捨てる → 59行目：`setDash({ status: "ready", data })` で状態を更新 |
+| 9 | `DashboardClient.tsx` | 105・135 | 状態の更新で再描画され、105行目の `<KpiCards>`・135行目の `<Charts>` に集計結果が表示される |
+
+流れのまとめ：
+ブラウザで `/` を開く → `proxy.ts`（簡易チェック）→ `page.tsx` の `Dashboard`（ログイン再確認）→ `DashboardClient`（初期状態は loading）
+→ `useEffect` → `load` → `fetch` → `route.ts`（認証・検証・集計・JSON）→ `res.json()` → `setDash` → 再描画 → KPI・グラフ表示
+
+### 10.2 理解度
+- 選択問題：4問中3問正解
+- 誤答：`page.tsx` と `route.ts` の違い（解説を受けた）
+  - `page.tsx`：画面（HTML）を返す。未ログインのときは `redirect("/login")` で**画面を移す**（27行目）
+  - `route.ts`：API（JSONなどのデータ）を返す。未ログインのときは**401のJSONを返す**（17〜18行目。`lib/auth/api-guard.ts` の `checkApiAuth`）
+  - どちらもサーバー側で動き、ログインを確認する点は同じ。違いは「何を返すか」
+- 最終口頭説明問題：模範回答を確認した段階（自分の言葉での説明は未完了）
+
+### 10.3 今後の深掘り候補
+- 複数箇所（`proxy.ts`・`page.tsx`・`route.ts`）で認証を確認する理由（8.3にも記載）
+- `useEffect` と `useCallback` の関係（74行目の依存配列に `load` が入っている理由）
+- `Response.json()`（route.ts 27行目：サーバーがJSONの応答を**作る**）と
+  `res.json()`（DashboardClient.tsx 53行目：ブラウザが受け取った応答からJSONを**読み出す**）の違い
+
+### 10.4 工程②で未確認の項目
+- `latest.run`（50行目）・`perf`（47・51・58行目）の仕組み（7章と同じ）
+- `route.ts` のエラー時の処理（28〜32行目）
+- `parseDashboardQuery`・`fetchDashboard`（`lib/dashboard/query`）の中身と、その先の集計RPC
+- `getCurrentUser`（`lib/supabase/auth.ts`）の中身
+- `KpiCards`・`Charts` の内部の処理
